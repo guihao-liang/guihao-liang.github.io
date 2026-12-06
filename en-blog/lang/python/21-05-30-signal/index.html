@@ -1,0 +1,87 @@
+<!doctype html><html lang=en><head><meta charset=utf-8><meta name=generator content="Hugo 0.171.0"><meta name=viewport content="width=device-width,initial-scale=1"><title>Install signal handler in Python · Guihao's Space</title><meta name=description content><link rel=canonical href=https://guihao-liang.github.io/en-blog/lang/python/21-05-30-signal/><link type=text/css rel=stylesheet href=/css/print.min.46d9bcbd80937d55db06b7034dfed7fc48b2bfb13e535dd9eac5581bfbaa8ddf.css media=print integrity="sha256-Rtm8vYCTfVXbBrcDTf7X/Eiyv7E+U13Z6sVYG/uqjd8=" crossorigin=anonymous><link type=text/css rel=stylesheet href=/css/hyde-bundle.min.33bcb8330f7d96134ae2f5b6e97e33f8a48a38193958e11e94a8f37d511439af.css media=all integrity="sha256-M7y4Mw99lhNK4vW26X4z+KSKOBk5WOEelKjzfVEUOa8=" crossorigin=anonymous><link rel=stylesheet href="https://fonts.googleapis.com/css?family=Abril+Fatface|PT+Sans:400,400i,700"><link rel=apple-touch-icon-precomposed sizes=144x144 href=/apple-touch-icon-144-precomposed.png><link rel=icon href=/favicon.png></head><body class=theme-base-0e><aside class=sidebar><div class="container sidebar-sticky"><div class=sidebar-about><a href=/><h1>Guihao's Space</h1></a><p class=lead>what I cannot create, I do not understand
+-- Richard Feynman</p></div><nav><ul class=sidebar-nav><li><a href=/>Home</a></li><li><a href=/en-blog/>Blogs</a></li><li><a href=/cn-blog/>博客</a></li><li><a href=/tags/>Tags</a></li><li><a href=/categories/>Categories</a></li><li><a href=/search/>Search</a></li><li><a href=/aboutme/>About</a></li></ul></nav><p>guihaol</p></div></aside><main class="content container"><article class=post><h1>Install signal handler in Python</h1><time datetime=2021-05-30T10:58:41Z class=post-date>Sun, May 30, 2021</time><p>The task is to install a signal handler for python process when receiving <code>SIGTERM</code> while preserve the signal handler already set by parent process. Inspired by the <a href=https://stackoverflow.com/a/13290134/5335565>C-style signal handling</a>,</p><div class=highlight><pre tabindex=0 style=color:#f8f8f2;background-color:#272822;-moz-tab-size:4;-o-tab-size:4;tab-size:4;-webkit-text-size-adjust:none><code class=language-python data-lang=python><span style=display:flex><span><span style=color:#66d9ef>def</span> <span style=color:#a6e22e>raise_signal</span>(signum, pid<span style=color:#f92672>=</span><span style=color:#66d9ef>None</span>):
+</span></span><span style=display:flex><span>    <span style=color:#66d9ef>if</span> pid <span style=color:#f92672>is</span> <span style=color:#66d9ef>None</span>:
+</span></span><span style=display:flex><span>        pid <span style=color:#f92672>=</span> os<span style=color:#f92672>.</span>getpid()
+</span></span><span style=display:flex><span>    os<span style=color:#f92672>.</span>kill(pid, signum)
+</span></span><span style=display:flex><span>
+</span></span><span style=display:flex><span>
+</span></span><span style=display:flex><span><span style=color:#66d9ef>def</span> <span style=color:#a6e22e>stack_signal_handler</span>(signum: int, handler: Callable[<span style=color:#f92672>...</span>, <span style=color:#66d9ef>None</span>], <span style=color:#f92672>*</span>args, <span style=color:#f92672>**</span>kwargs) <span style=color:#f92672>-&gt;</span> Callable:
+</span></span><span style=display:flex><span>    orig_handler <span style=color:#f92672>=</span> signal<span style=color:#f92672>.</span>getsignal(signum)
+</span></span><span style=display:flex><span>
+</span></span><span style=display:flex><span>    <span style=color:#66d9ef>def</span> <span style=color:#a6e22e>_handler</span>(signum, frame):
+</span></span><span style=display:flex><span>        <span style=color:#66d9ef>try</span>:
+</span></span><span style=display:flex><span>            handler(<span style=color:#f92672>*</span>args, <span style=color:#f92672>**</span>kwargs)
+</span></span><span style=display:flex><span>        <span style=color:#66d9ef>except</span>:  <span style=color:#75715e># noqa</span>
+</span></span><span style=display:flex><span>            _logger<span style=color:#f92672>.</span>exception(<span style=color:#e6db74>&#34;signal handler exception&#34;</span>)
+</span></span><span style=display:flex><span>
+</span></span><span style=display:flex><span>        <span style=color:#66d9ef>if</span> orig_handler <span style=color:#f92672>==</span> signal<span style=color:#f92672>.</span>SIG_DFL:
+</span></span><span style=display:flex><span>            signal<span style=color:#f92672>.</span>signal(signum, orig_handler)
+</span></span><span style=display:flex><span>            raise_signal(signum)
+</span></span><span style=display:flex><span>        <span style=color:#66d9ef>elif</span> orig_handler <span style=color:#f92672>==</span> signal<span style=color:#f92672>.</span>SIG_IGN:
+</span></span><span style=display:flex><span>            <span style=color:#66d9ef>return</span>
+</span></span><span style=display:flex><span>        <span style=color:#66d9ef>else</span>:
+</span></span><span style=display:flex><span>            orig_handler(signum, frame)
+</span></span><span style=display:flex><span>
+</span></span><span style=display:flex><span>    <span style=color:#66d9ef>return</span> _handler
+</span></span></code></pre></div><p>Above code stacks the <code>handler</code> on top of the existing signal handler of current process. We can test this by registering one signal handler on parent process and <code>fork</code> a child, who will stack its own signal handler.</p><div class=highlight><pre tabindex=0 style=color:#f8f8f2;background-color:#272822;-moz-tab-size:4;-o-tab-size:4;tab-size:4;-webkit-text-size-adjust:none><code class=language-python data-lang=python><span style=display:flex><span><span style=color:#66d9ef>def</span> <span style=color:#a6e22e>dummy_handler</span>(<span style=color:#f92672>*</span>args, <span style=color:#f92672>**</span>kwargs):
+</span></span><span style=display:flex><span>    print(<span style=color:#f92672>*</span>args, <span style=color:#f92672>**</span>kwargs)
+</span></span><span style=display:flex><span>
+</span></span><span style=display:flex><span><span style=color:#66d9ef>def</span> <span style=color:#a6e22e>child</span>():
+</span></span><span style=display:flex><span>    handler <span style=color:#f92672>=</span> stack_signal_handler(signal<span style=color:#f92672>.</span>SIGTERM, dummy_handler, <span style=color:#e6db74>&#34;child handler&#34;</span>)
+</span></span><span style=display:flex><span>    signal<span style=color:#f92672>.</span>signal(signal<span style=color:#f92672>.</span>SIGTERM, handler)
+</span></span><span style=display:flex><span>    time<span style=color:#f92672>.</span>sleep(<span style=color:#ae81ff>1</span>)
+</span></span><span style=display:flex><span>
+</span></span><span style=display:flex><span><span style=color:#66d9ef>def</span> <span style=color:#a6e22e>test</span>():
+</span></span><span style=display:flex><span>    handler <span style=color:#f92672>=</span> stack_signal_handler(signal<span style=color:#f92672>.</span>SIGTERM, dummy_handler, <span style=color:#e6db74>&#34;parent handler&#34;</span>)
+</span></span><span style=display:flex><span>    signal<span style=color:#f92672>.</span>signal(signal<span style=color:#f92672>.</span>SIGTERM, handler)
+</span></span><span style=display:flex><span>
+</span></span><span style=display:flex><span>    p <span style=color:#f92672>=</span> mp<span style=color:#f92672>.</span>Process(target<span style=color:#f92672>=</span>child)
+</span></span><span style=display:flex><span>    p<span style=color:#f92672>.</span>start()
+</span></span><span style=display:flex><span>    time<span style=color:#f92672>.</span>sleep(<span style=color:#ae81ff>0.1</span>)
+</span></span><span style=display:flex><span>    os<span style=color:#f92672>.</span>kill(p<span style=color:#f92672>.</span>pid, signal<span style=color:#f92672>.</span>SIGTERM)
+</span></span><span style=display:flex><span>    p<span style=color:#f92672>.</span>join()
+</span></span></code></pre></div><p>output:</p><div class=highlight><pre tabindex=0 style=color:#f8f8f2;background-color:#272822;-moz-tab-size:4;-o-tab-size:4;tab-size:4;-webkit-text-size-adjust:none><code class=language-bash data-lang=bash><span style=display:flex><span>child handler
+</span></span><span style=display:flex><span>parent handler
+</span></span></code></pre></div><p>If child repeats this process, all handlers installed are stacked and will be called in LIFO order.</p><p>One more thing, the above code works <strong>only</strong> for <code>fork</code>, <strong>not</strong> for <code>spawn</code>.</p><div class=highlight><pre tabindex=0 style=color:#f8f8f2;background-color:#272822;-moz-tab-size:4;-o-tab-size:4;tab-size:4;-webkit-text-size-adjust:none><code class=language-python data-lang=python><span style=display:flex><span><span style=color:#66d9ef>def</span> <span style=color:#a6e22e>child</span>():
+</span></span><span style=display:flex><span>    handler <span style=color:#f92672>=</span> stack_signal_handler(signal<span style=color:#f92672>.</span>SIGTERM, dummy_handler, <span style=color:#e6db74>&#34;child handler&#34;</span>)
+</span></span><span style=display:flex><span>    signal<span style=color:#f92672>.</span>signal(signal<span style=color:#f92672>.</span>SIGTERM, handler)
+</span></span><span style=display:flex><span>    time<span style=color:#f92672>.</span>sleep(<span style=color:#ae81ff>0.5</span>)
+</span></span><span style=display:flex><span>
+</span></span><span style=display:flex><span><span style=color:#66d9ef>def</span> <span style=color:#a6e22e>test</span>():
+</span></span><span style=display:flex><span>    handler <span style=color:#f92672>=</span> stack_signal_handler(signal<span style=color:#f92672>.</span>SIGTERM, dummy_handler, <span style=color:#e6db74>&#34;parent handler&#34;</span>)
+</span></span><span style=display:flex><span>    signal<span style=color:#f92672>.</span>signal(signal<span style=color:#f92672>.</span>SIGTERM, handler)
+</span></span><span style=display:flex><span>
+</span></span><span style=display:flex><span>    ctx <span style=color:#f92672>=</span> mp<span style=color:#f92672>.</span>get_context(<span style=color:#e6db74>&#34;spawn&#34;</span>)
+</span></span><span style=display:flex><span>    p <span style=color:#f92672>=</span> ctx<span style=color:#f92672>.</span>Process(target<span style=color:#f92672>=</span>child)
+</span></span><span style=display:flex><span>    p<span style=color:#f92672>.</span>start()
+</span></span><span style=display:flex><span>    time<span style=color:#f92672>.</span>sleep(<span style=color:#ae81ff>0.2</span>)
+</span></span><span style=display:flex><span>    os<span style=color:#f92672>.</span>kill(p<span style=color:#f92672>.</span>pid, signal<span style=color:#f92672>.</span>SIGTERM)
+</span></span><span style=display:flex><span>    p<span style=color:#f92672>.</span>join()
+</span></span></code></pre></div><p>output:</p><div class=highlight><pre tabindex=0 style=color:#f8f8f2;background-color:#272822;-moz-tab-size:4;-o-tab-size:4;tab-size:4;-webkit-text-size-adjust:none><code class=language-bash data-lang=bash><span style=display:flex><span>child handler
+</span></span></code></pre></div><p>The reason I suspect is that <code>signal</code> is reimported in child process when using <code>spawn</code>, after a fresh interpreter is created for the child. This customized handler is python code and is <strong>not picked</strong> to the child process since it&rsquo;s <strong>not necessary</strong> to run target <code>child</code>.</p><blockquote><p>spawn</p><p>The parent process <strong>starts a fresh python interpreter process</strong>. The child process will <strong>only inherit those resources necessary to run the process object’s run() method</strong>. In particular, unnecessary file descriptors and handles from the parent process will not be inherited.</p></blockquote><p>If you want to register only for parent process when used with <code>fork</code>, you can take advantage of python closure and do the trick below.</p><div class=highlight><pre tabindex=0 style=color:#f8f8f2;background-color:#272822;-moz-tab-size:4;-o-tab-size:4;tab-size:4;-webkit-text-size-adjust:none><code class=language-python data-lang=python><span style=display:flex><span><span style=color:#66d9ef>def</span> <span style=color:#a6e22e>only_if_this_pid</span>(pid: int, func: Callable[<span style=color:#f92672>...</span>, <span style=color:#66d9ef>None</span>]):
+</span></span><span style=display:flex><span>    <span style=color:#e6db74>&#34;&#34;&#34;function only be called on current process&#34;&#34;&#34;</span>
+</span></span><span style=display:flex><span>    functools<span style=color:#f92672>.</span>wraps(func)
+</span></span><span style=display:flex><span>    <span style=color:#66d9ef>def</span> <span style=color:#a6e22e>wrapper</span>(<span style=color:#f92672>*</span>args, <span style=color:#f92672>**</span>kwargs):
+</span></span><span style=display:flex><span>        <span style=color:#66d9ef>if</span> os<span style=color:#f92672>.</span>getpid() <span style=color:#f92672>==</span> pid:
+</span></span><span style=display:flex><span>            func(<span style=color:#f92672>*</span>args, <span style=color:#f92672>**</span>kwargs)
+</span></span><span style=display:flex><span>    <span style=color:#66d9ef>return</span> wrapper
+</span></span></code></pre></div><p>for example, you can wrap the user defined function, which will be <strong>slient</strong> when called by children processes.</p><div class=highlight><pre tabindex=0 style=color:#f8f8f2;background-color:#272822;-moz-tab-size:4;-o-tab-size:4;tab-size:4;-webkit-text-size-adjust:none><code class=language-python data-lang=python><span style=display:flex><span><span style=color:#66d9ef>def</span> <span style=color:#a6e22e>child</span>():
+</span></span><span style=display:flex><span>    handler <span style=color:#f92672>=</span> stack_signal_handler(signal<span style=color:#f92672>.</span>SIGTERM, dummy_handler, <span style=color:#e6db74>&#34;child handler&#34;</span>)
+</span></span><span style=display:flex><span>    signal<span style=color:#f92672>.</span>signal(signal<span style=color:#f92672>.</span>SIGTERM, handler)
+</span></span><span style=display:flex><span>    time<span style=color:#f92672>.</span>sleep(<span style=color:#ae81ff>0.5</span>)
+</span></span><span style=display:flex><span>    <span style=color:#75715e># show not reach</span>
+</span></span><span style=display:flex><span>    <span style=color:#66d9ef>assert</span> <span style=color:#66d9ef>True</span>
+</span></span><span style=display:flex><span>
+</span></span><span style=display:flex><span><span style=color:#66d9ef>def</span> <span style=color:#a6e22e>test</span>():
+</span></span><span style=display:flex><span>    my_handler <span style=color:#f92672>=</span> only_if_this_pid(os<span style=color:#f92672>.</span>getpid(), dummy_handler)
+</span></span><span style=display:flex><span>    handler <span style=color:#f92672>=</span> stack_signal_handler(signal<span style=color:#f92672>.</span>SIGTERM, my_handler, <span style=color:#e6db74>&#34;parent handler&#34;</span>)
+</span></span><span style=display:flex><span>    signal<span style=color:#f92672>.</span>signal(signal<span style=color:#f92672>.</span>SIGTERM, handler)
+</span></span><span style=display:flex><span>
+</span></span><span style=display:flex><span>    ctx <span style=color:#f92672>=</span> mp<span style=color:#f92672>.</span>get_context(<span style=color:#e6db74>&#34;fork&#34;</span>)
+</span></span><span style=display:flex><span>    p <span style=color:#f92672>=</span> ctx<span style=color:#f92672>.</span>Process(target<span style=color:#f92672>=</span>child)
+</span></span><span style=display:flex><span>    p<span style=color:#f92672>.</span>start()
+</span></span><span style=display:flex><span>    time<span style=color:#f92672>.</span>sleep(<span style=color:#ae81ff>0.1</span>)
+</span></span><span style=display:flex><span>    os<span style=color:#f92672>.</span>kill(p<span style=color:#f92672>.</span>pid, signal<span style=color:#f92672>.</span>SIGTERM)
+</span></span><span style=display:flex><span>    p<span style=color:#f92672>.</span>join()
+</span></span></code></pre></div><p>output:</p><div class=highlight><pre tabindex=0 style=color:#f8f8f2;background-color:#272822;-moz-tab-size:4;-o-tab-size:4;tab-size:4;-webkit-text-size-adjust:none><code class=language-bash data-lang=bash><span style=display:flex><span>child handler
+</span></span></code></pre></div></article><h2>Comments</h2><div id=disqus_thread></div><script>window.disqus_config=function(){},function(){if(["localhost","127.0.0.1"].indexOf(window.location.hostname)!=-1){document.getElementById("disqus_thread").innerHTML="Disqus comments not available by default when the website is previewed locally.";return}var t=document,e=t.createElement("script");e.async=!0,e.src="//https-guihao-liang-github-io.disqus.com/embed.js",e.setAttribute("data-timestamp",+new Date),(t.head||t.body).appendChild(e)}()</script><noscript>Please enable JavaScript to view the <a href=https://disqus.com/?ref_noscript>comments powered by Disqus.</a></noscript><a href=https://disqus.com class=dsq-brlink>comments powered by <span class=logo-disqus>Disqus</span></a></main></body></html>

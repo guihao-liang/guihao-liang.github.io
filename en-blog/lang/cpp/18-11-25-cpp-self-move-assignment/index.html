@@ -1,0 +1,263 @@
+<!doctype html><html lang=en><head><meta charset=utf-8><meta name=generator content="Hugo 0.171.0"><meta name=viewport content="width=device-width,initial-scale=1"><title>CPP Self Move Assignment · Guihao's Space</title><meta name=description content><link rel=canonical href=https://guihao-liang.github.io/en-blog/lang/cpp/18-11-25-cpp-self-move-assignment/><link type=text/css rel=stylesheet href=/css/print.min.46d9bcbd80937d55db06b7034dfed7fc48b2bfb13e535dd9eac5581bfbaa8ddf.css media=print integrity="sha256-Rtm8vYCTfVXbBrcDTf7X/Eiyv7E+U13Z6sVYG/uqjd8=" crossorigin=anonymous><link type=text/css rel=stylesheet href=/css/hyde-bundle.min.33bcb8330f7d96134ae2f5b6e97e33f8a48a38193958e11e94a8f37d511439af.css media=all integrity="sha256-M7y4Mw99lhNK4vW26X4z+KSKOBk5WOEelKjzfVEUOa8=" crossorigin=anonymous><link rel=stylesheet href="https://fonts.googleapis.com/css?family=Abril+Fatface|PT+Sans:400,400i,700"><link rel=apple-touch-icon-precomposed sizes=144x144 href=/apple-touch-icon-144-precomposed.png><link rel=icon href=/favicon.png></head><body class=theme-base-0e><aside class=sidebar><div class="container sidebar-sticky"><div class=sidebar-about><a href=/><h1>Guihao's Space</h1></a><p class=lead>what I cannot create, I do not understand
+-- Richard Feynman</p></div><nav><ul class=sidebar-nav><li><a href=/>Home</a></li><li><a href=/en-blog/>Blogs</a></li><li><a href=/cn-blog/>博客</a></li><li><a href=/tags/>Tags</a></li><li><a href=/categories/>Categories</a></li><li><a href=/search/>Search</a></li><li><a href=/aboutme/>About</a></li></ul></nav><p>guihaol</p></div></aside><main class="content container"><article class=post><h1>CPP Self Move Assignment</h1><time datetime=2018-11-25T15:22:02-08:00 class=post-date>Sun, Nov 25, 2018</time><h2 id=brief-intro>brief intro</h2><p>Let me first introduce the context for this problem. Given a list of words, if one word starts with another word, remove it from the list. The solution below is very straightforward:</p><ol><li>sort the list of word using alphabetic order</li><li>compare words pointed by two pointers: the first one points to the last word conforms to requirement; the other one just iterate through the whole list.</li></ol><div class=highlight><pre tabindex=0 style=color:#f8f8f2;background-color:#272822;-moz-tab-size:4;-o-tab-size:4;tab-size:4;-webkit-text-size-adjust:none><code class=language-cpp data-lang=cpp><span style=display:flex><span><span style=color:#66d9ef>inline</span> <span style=color:#66d9ef>void</span> <span style=color:#a6e22e>removeRoots</span>(std<span style=color:#f92672>::</span>vector<span style=color:#f92672>&lt;</span>string<span style=color:#f92672>&gt;</span> <span style=color:#f92672>&amp;</span>dict)
+</span></span><span style=display:flex><span>{
+</span></span><span style=display:flex><span>    <span style=color:#66d9ef>if</span> (dict.size() <span style=color:#f92672>&lt;=</span> <span style=color:#ae81ff>1</span>)
+</span></span><span style=display:flex><span>        <span style=color:#66d9ef>return</span>;
+</span></span><span style=display:flex><span>
+</span></span><span style=display:flex><span>    std<span style=color:#f92672>::</span>sort(std<span style=color:#f92672>::</span>begin(dict), std<span style=color:#f92672>::</span>end(dict));
+</span></span><span style=display:flex><span>
+</span></span><span style=display:flex><span>    <span style=color:#66d9ef>auto</span> iprv <span style=color:#f92672>=</span> dict.begin(), irun <span style=color:#f92672>=</span> iprv;
+</span></span><span style=display:flex><span>    <span style=color:#66d9ef>auto</span> iend <span style=color:#f92672>=</span> dict.end();
+</span></span><span style=display:flex><span>
+</span></span><span style=display:flex><span>    <span style=color:#66d9ef>while</span> (irun <span style=color:#f92672>!=</span> iend)
+</span></span><span style=display:flex><span>    {
+</span></span><span style=display:flex><span>        <span style=color:#75715e>// if *irun cannot be started with *prv
+</span></span></span><span style=display:flex><span>        <span style=color:#66d9ef>if</span> (<span style=color:#f92672>!</span>startsWith(<span style=color:#f92672>*</span>iprv, <span style=color:#f92672>*</span>irun))
+</span></span><span style=display:flex><span>        {
+</span></span><span style=display:flex><span>            <span style=color:#f92672>*++</span>iprv <span style=color:#f92672>=</span> std<span style=color:#f92672>::</span>move(<span style=color:#f92672>*</span>irun);
+</span></span><span style=display:flex><span>        }
+</span></span><span style=display:flex><span>        <span style=color:#f92672>++</span>irun;
+</span></span><span style=display:flex><span>    }
+</span></span><span style=display:flex><span>
+</span></span><span style=display:flex><span>    dict.erase(<span style=color:#f92672>++</span>iprv, iend);
+</span></span><span style=display:flex><span>
+</span></span><span style=display:flex><span>    <span style=color:#66d9ef>for</span> (<span style=color:#66d9ef>auto</span> word : dict)
+</span></span><span style=display:flex><span>    {
+</span></span><span style=display:flex><span>        std<span style=color:#f92672>::</span>cout <span style=color:#f92672>&lt;&lt;</span> word <span style=color:#f92672>&lt;&lt;</span> std<span style=color:#f92672>::</span>endl;
+</span></span><span style=display:flex><span>    }
+</span></span><span style=display:flex><span>}
+</span></span></code></pre></div><p>Therefore, given input <code>[bat, cat]</code>, the expected output should be <code>[bat, cat]</code>. But the output of this snippet is <code>[bat,]</code>. The second element is empty? How come?</p><p>When <code>irun</code> points to <code>cat</code>, the <code>iprv</code> should point to the first element <code>bat</code>.</p><div class=highlight><pre tabindex=0 style=color:#f8f8f2;background-color:#272822;-moz-tab-size:4;-o-tab-size:4;tab-size:4;-webkit-text-size-adjust:none><code class=language-cpp data-lang=cpp><span style=display:flex><span><span style=color:#f92672>*++</span>iprv <span style=color:#f92672>=</span> std<span style=color:#f92672>::</span>move(<span style=color:#f92672>*</span>irun);
+</span></span></code></pre></div><p>This code will increment <code>iprv</code> first and then assign the value of what&rsquo;s pointed by <code>irun</code>. In our case, it should be equal to</p><div class=highlight><pre tabindex=0 style=color:#f8f8f2;background-color:#272822;-moz-tab-size:4;-o-tab-size:4;tab-size:4;-webkit-text-size-adjust:none><code class=language-cpp data-lang=cpp><span style=display:flex><span><span style=color:#f92672>*</span>irun <span style=color:#f92672>=</span> std<span style=color:#f92672>::</span>move(<span style=color:#f92672>*</span>irun);
+</span></span></code></pre></div><p>Just a simple move assignment, where an element move assigns to itself. It should take no effect, shouldn&rsquo;t it? Recall when we write a move assign, we should first check wether it moves to itself.</p><div class=highlight><pre tabindex=0 style=color:#f8f8f2;background-color:#272822;-moz-tab-size:4;-o-tab-size:4;tab-size:4;-webkit-text-size-adjust:none><code class=language-cpp data-lang=cpp><span style=display:flex><span>foo<span style=color:#f92672>&amp;</span> <span style=color:#66d9ef>operator</span><span style=color:#f92672>=</span>(foo<span style=color:#f92672>&amp;&amp;</span> other) <span style=color:#75715e>// noexcept
+</span></span></span><span style=display:flex><span>{
+</span></span><span style=display:flex><span>    <span style=color:#66d9ef>if</span> (<span style=color:#66d9ef>this</span> <span style=color:#f92672>!=</span> <span style=color:#f92672>&amp;</span>other)
+</span></span><span style=display:flex><span>    {
+</span></span><span style=display:flex><span>        <span style=color:#75715e>/* write your code here */</span>
+</span></span><span style=display:flex><span>    }
+</span></span><span style=display:flex><span>}
+</span></span></code></pre></div><p>This is commonly called <strong>identity check</strong>. <em>I will keep metioning this concept so you&rsquo;d better take whatever I say here, even it&rsquo;s something I made up.</em></p><p>And I checked the cpp documenation for basic_string type:</p><blockquote><p>basic_string& operator=( basic_string&& str ) noexcept(/<em>see below</em>/); (2) (since C++11)
+2) Replaces the contents with those of str using move semantics. Leaves str in valid, but unspecified state. If *this and str are the same object, the function has no effect.</p></blockquote><p>Hard to believe, right?</p><p>So I wrote this simple program to verify it!</p><div class=highlight><pre tabindex=0 style=color:#f8f8f2;background-color:#272822;-moz-tab-size:4;-o-tab-size:4;tab-size:4;-webkit-text-size-adjust:none><code class=language-cpp data-lang=cpp><span style=display:flex><span>std<span style=color:#f92672>::</span>string a{<span style=color:#e6db74>&#34;foo&#34;</span>};
+</span></span><span style=display:flex><span>std<span style=color:#f92672>::</span>cout <span style=color:#f92672>&lt;&lt;</span> a <span style=color:#f92672>&lt;&lt;</span> std<span style=color:#f92672>::</span>endl;
+</span></span><span style=display:flex><span>std<span style=color:#f92672>::</span>cout <span style=color:#f92672>&lt;&lt;</span> (a <span style=color:#f92672>=</span> std<span style=color:#f92672>::</span>move(a)) <span style=color:#f92672>&lt;&lt;</span> std<span style=color:#f92672>::</span>endl;
+</span></span></code></pre></div><p>I compiled with clang with <code>-std=c++11</code>:</p><div class=highlight><pre tabindex=0 style=color:#f8f8f2;background-color:#272822;-moz-tab-size:4;-o-tab-size:4;tab-size:4;-webkit-text-size-adjust:none><code class=language-bash data-lang=bash><span style=display:flex><span>$ clang --version
+</span></span><span style=display:flex><span>Apple LLVM version 8.0.0 <span style=color:#f92672>(</span>clang-800.0.38<span style=color:#f92672>)</span>
+</span></span><span style=display:flex><span>Target: x86_64-apple-darwin16.7.0
+</span></span></code></pre></div><p>The output is an empty string! What!? Should I trust documenation anymore?</p><div class=highlight><pre tabindex=0 style=color:#f8f8f2;background-color:#272822;-moz-tab-size:4;-o-tab-size:4;tab-size:4;-webkit-text-size-adjust:none><code class=language-bash data-lang=bash><span style=display:flex><span>foo
+</span></span></code></pre></div><hr><h2 id=libstdc-implementation>libstdc++ implementation</h2><p>TL;DR: no identity check. You are welcome to skip this section, which does no good to your brain. :-)</p><p>Let me first check the <a href=https://github.com/gcc-mirror/gcc/blob/master/libstdc%2B%2B-v3/include/bits/basic_string.h>gcc basic_string implementation</a></p><div class=highlight><pre tabindex=0 style=color:#f8f8f2;background-color:#272822;-moz-tab-size:4;-o-tab-size:4;tab-size:4;-webkit-text-size-adjust:none><code class=language-cpp data-lang=cpp><span style=display:flex><span><span style=color:#75715e>#if __cplusplus &gt;= 201103L
+</span></span></span><span style=display:flex><span>      basic_string<span style=color:#f92672>&amp;</span>
+</span></span><span style=display:flex><span>      <span style=color:#66d9ef>operator</span><span style=color:#f92672>=</span>(basic_string<span style=color:#f92672>&amp;&amp;</span> __str)
+</span></span><span style=display:flex><span>      <span style=color:#66d9ef>noexcept</span>(_Alloc_traits<span style=color:#f92672>::</span>_S_nothrow_move())
+</span></span><span style=display:flex><span>      {
+</span></span><span style=display:flex><span> <span style=color:#66d9ef>if</span> (<span style=color:#f92672>!</span>_M_is_local() <span style=color:#f92672>&amp;&amp;</span> _Alloc_traits<span style=color:#f92672>::</span>_S_propagate_on_move_assign()
+</span></span><span style=display:flex><span>     <span style=color:#f92672>&amp;&amp;</span> <span style=color:#f92672>!</span>_Alloc_traits<span style=color:#f92672>::</span>_S_always_equal()
+</span></span><span style=display:flex><span>     <span style=color:#f92672>&amp;&amp;</span> _M_get_allocator() <span style=color:#f92672>!=</span> __str._M_get_allocator())
+</span></span><span style=display:flex><span>   {
+</span></span><span style=display:flex><span>     <span style=color:#75715e>// Destroy existing storage before replacing allocator.
+</span></span></span><span style=display:flex><span>     _M_destroy(_M_allocated_capacity);
+</span></span><span style=display:flex><span>     _M_data(_M_local_data());
+</span></span><span style=display:flex><span>     _M_set_length(<span style=color:#ae81ff>0</span>);
+</span></span><span style=display:flex><span>   }
+</span></span><span style=display:flex><span> <span style=color:#75715e>// Replace allocator if POCMA is true.
+</span></span></span><span style=display:flex><span> std<span style=color:#f92672>::</span>__alloc_on_move(_M_get_allocator(), __str._M_get_allocator());
+</span></span><span style=display:flex><span>
+</span></span><span style=display:flex><span> <span style=color:#66d9ef>if</span> (__str._M_is_local())
+</span></span><span style=display:flex><span>   {
+</span></span><span style=display:flex><span>     <span style=color:#75715e>// We&#39;ve always got room for a short string, just copy it.
+</span></span></span><span style=display:flex><span>     <span style=color:#66d9ef>if</span> (__str.size())
+</span></span><span style=display:flex><span>       <span style=color:#66d9ef>this</span><span style=color:#f92672>-&gt;</span>_S_copy(_M_data(), __str._M_data(), __str.size());
+</span></span><span style=display:flex><span>     _M_set_length(__str.size());
+</span></span><span style=display:flex><span>   }
+</span></span><span style=display:flex><span> <span style=color:#66d9ef>else</span> <span style=color:#a6e22e>if</span> (_Alloc_traits<span style=color:#f92672>::</span>_S_propagate_on_move_assign()
+</span></span><span style=display:flex><span>     <span style=color:#f92672>||</span> _Alloc_traits<span style=color:#f92672>::</span>_S_always_equal()
+</span></span><span style=display:flex><span>     <span style=color:#f92672>||</span> _M_get_allocator() <span style=color:#f92672>==</span> __str._M_get_allocator())
+</span></span><span style=display:flex><span>   {
+</span></span><span style=display:flex><span>     <span style=color:#75715e>// Just move the allocated pointer, our allocator can free it.
+</span></span></span><span style=display:flex><span>     pointer __data <span style=color:#f92672>=</span> <span style=color:#66d9ef>nullptr</span>;
+</span></span><span style=display:flex><span>     size_type __capacity;
+</span></span><span style=display:flex><span>     <span style=color:#66d9ef>if</span> (<span style=color:#f92672>!</span>_M_is_local())
+</span></span><span style=display:flex><span>       {
+</span></span><span style=display:flex><span>  <span style=color:#66d9ef>if</span> (_Alloc_traits<span style=color:#f92672>::</span>_S_always_equal())
+</span></span><span style=display:flex><span>    {
+</span></span><span style=display:flex><span>      <span style=color:#75715e>// __str can reuse our existing storage.
+</span></span></span><span style=display:flex><span>      __data <span style=color:#f92672>=</span> _M_data();
+</span></span><span style=display:flex><span>      __capacity <span style=color:#f92672>=</span> _M_allocated_capacity;
+</span></span><span style=display:flex><span>    }
+</span></span><span style=display:flex><span>  <span style=color:#66d9ef>else</span> <span style=color:#75715e>// __str can&#39;t use it, so free it.
+</span></span></span><span style=display:flex><span>    _M_destroy(_M_allocated_capacity);
+</span></span><span style=display:flex><span>       }
+</span></span><span style=display:flex><span>
+</span></span><span style=display:flex><span>     _M_data(__str._M_data());
+</span></span><span style=display:flex><span>     _M_length(__str.length());
+</span></span><span style=display:flex><span>     _M_capacity(__str._M_allocated_capacity);
+</span></span><span style=display:flex><span>     <span style=color:#66d9ef>if</span> (__data)
+</span></span><span style=display:flex><span>       {
+</span></span><span style=display:flex><span>  __str._M_data(__data);
+</span></span><span style=display:flex><span>  __str._M_capacity(__capacity);
+</span></span><span style=display:flex><span>       }
+</span></span><span style=display:flex><span>     <span style=color:#66d9ef>else</span>
+</span></span><span style=display:flex><span>       __str._M_data(__str._M_local_buf);
+</span></span><span style=display:flex><span>   }
+</span></span><span style=display:flex><span> <span style=color:#66d9ef>else</span> <span style=color:#75715e>// Need to do a deep copy
+</span></span></span><span style=display:flex><span>   assign(__str);
+</span></span><span style=display:flex><span> __str.clear();
+</span></span><span style=display:flex><span> <span style=color:#66d9ef>return</span> <span style=color:#f92672>*</span><span style=color:#66d9ef>this</span>;
+</span></span><span style=display:flex><span>      }
+</span></span><span style=display:flex><span><span style=color:#75715e>#endif </span><span style=color:#75715e>// C++11
+</span></span></span></code></pre></div><p>One thing I should point out, <code>_Alloc_traits::_S_propagate_on_move_assign()</code> means whether the <code>allocator</code> should be propagated (copied or moved) along with other meta data. That&rsquo;s easy to understand, different allocator types may have different manner to construct and destruct for the memory. When you take the ownership of the memory, you should take its corresponding allocator to destroy the memory as well.</p><p>That&rsquo;s not English, is it? Let&rsquo;s first look at how string is actually stored.</p><div class=highlight><pre tabindex=0 style=color:#f8f8f2;background-color:#272822;-moz-tab-size:4;-o-tab-size:4;tab-size:4;-webkit-text-size-adjust:none><code class=language-cpp data-lang=cpp><span style=display:flex><span>      <span style=color:#75715e>// Use empty-base optimization: http://www.cantrip.org/emptyopt.html
+</span></span></span><span style=display:flex><span>      <span style=color:#66d9ef>struct</span> <span style=color:#a6e22e>_Alloc_hider</span> <span style=color:#f92672>:</span> allocator_type <span style=color:#75715e>// TODO check __is_final
+</span></span></span><span style=display:flex><span>      {
+</span></span><span style=display:flex><span>        <span style=color:#75715e>#if __cplusplus &lt; 201103L
+</span></span></span><span style=display:flex><span>            _Alloc_hider(pointer __dat, <span style=color:#66d9ef>const</span> _Alloc<span style=color:#f92672>&amp;</span> __a <span style=color:#f92672>=</span> _Alloc())
+</span></span><span style=display:flex><span>            <span style=color:#f92672>:</span> allocator_type(__a), _M_p(__dat) { }
+</span></span><span style=display:flex><span>        <span style=color:#75715e>#else
+</span></span></span><span style=display:flex><span>            _Alloc_hider(pointer __dat, <span style=color:#66d9ef>const</span> _Alloc<span style=color:#f92672>&amp;</span> __a)
+</span></span><span style=display:flex><span>            <span style=color:#f92672>:</span> allocator_type(__a), _M_p(__dat) { }
+</span></span><span style=display:flex><span>
+</span></span><span style=display:flex><span>            _Alloc_hider(pointer __dat, _Alloc<span style=color:#f92672>&amp;&amp;</span> __a <span style=color:#f92672>=</span> _Alloc())
+</span></span><span style=display:flex><span>            <span style=color:#f92672>:</span> allocator_type(std<span style=color:#f92672>::</span>move(__a)), _M_p(__dat) { }
+</span></span><span style=display:flex><span>        <span style=color:#75715e>#endif
+</span></span></span><span style=display:flex><span>
+</span></span><span style=display:flex><span>            pointer _M_p; <span style=color:#75715e>// The actual data.
+</span></span></span><span style=display:flex><span>      };
+</span></span><span style=display:flex><span>
+</span></span><span style=display:flex><span>      _Alloc_hider  _M_dataplus;
+</span></span><span style=display:flex><span>
+</span></span><span style=display:flex><span>      <span style=color:#66d9ef>enum</span> { _S_local_capacity <span style=color:#f92672>=</span> <span style=color:#ae81ff>15</span> <span style=color:#f92672>/</span> <span style=color:#66d9ef>sizeof</span>(_CharT) };
+</span></span><span style=display:flex><span>
+</span></span><span style=display:flex><span>      <span style=color:#66d9ef>union</span>
+</span></span><span style=display:flex><span>      {
+</span></span><span style=display:flex><span>        _CharT           _M_local_buf[_S_local_capacity <span style=color:#f92672>+</span> <span style=color:#ae81ff>1</span>];
+</span></span><span style=display:flex><span>        size_type        _M_allocated_capacity;
+</span></span><span style=display:flex><span>      };
+</span></span></code></pre></div><p>It uses an <strong>anonymous union</strong> to wrap up a char array (+1 for null terminator) and the integer type to store the current capacity;</p><p>Take <code>basic_string&lt;char></code> as an example. If the string size is smaller than <strong>15</strong>, then it will use this union to store the payload into <code>_M_local_buf</code> (I guess _M stands for member variable). Beside, the contianer will also use the <code>_M_dataplus._M_p</code> to store the pointer to the string payload, which will use either be <code>_M_local_buf</code> in stack or allocated memory in heap. If heap memory is in use, then the union will use <code>_M_allcated_capacity</code> instead.</p><p>Now you can understand what <code>_M_is_local</code> does. It compares the <code>_M_dataplus._M_p</code> with <code>_M_local_buf</code>. If it&rsquo;s same, then it uses local storage on stack, otherwise it uses external heap memory.</p><p>Then remaining question is: what the heck is <code>_S_always_equal</code> (<code>_S</code> means static method)?</p><div class=highlight><pre tabindex=0 style=color:#f8f8f2;background-color:#272822;-moz-tab-size:4;-o-tab-size:4;tab-size:4;-webkit-text-size-adjust:none><code class=language-cpp data-lang=cpp><span style=display:flex><span><span style=color:#75715e>// &lt;bits/alloc_traits&gt;
+</span></span></span><span style=display:flex><span>    <span style=color:#66d9ef>typedef</span> std<span style=color:#f92672>::</span>allocator_traits<span style=color:#f92672>&lt;</span>_Alloc<span style=color:#f92672>&gt;</span>  _Base_type;
+</span></span><span style=display:flex><span>
+</span></span><span style=display:flex><span><span style=color:#75715e>// &lt;ext/alloc_traits&gt;
+</span></span></span><span style=display:flex><span>    <span style=color:#66d9ef>static</span> <span style=color:#66d9ef>constexpr</span> <span style=color:#66d9ef>bool</span> <span style=color:#a6e22e>_S_always_equal</span>()
+</span></span><span style=display:flex><span>    { <span style=color:#66d9ef>return</span> _Base_type<span style=color:#f92672>::</span>is_always_equal<span style=color:#f92672>::</span>value; }
+</span></span><span style=display:flex><span>
+</span></span><span style=display:flex><span><span style=color:#75715e>// &lt;bits/alloc_traits&gt;
+</span></span></span><span style=display:flex><span>    <span style=color:#75715e>/**
+</span></span></span><span style=display:flex><span><span style=color:#75715e>    * @brief   Whether all instances of the allocator type compare equal.
+</span></span></span><span style=display:flex><span><span style=color:#75715e>    *
+</span></span></span><span style=display:flex><span><span style=color:#75715e>    * @c Alloc::is_always_equal if that type exists,
+</span></span></span><span style=display:flex><span><span style=color:#75715e>    * otherwise @c is_empty&lt;Alloc&gt;::type
+</span></span></span><span style=display:flex><span><span style=color:#75715e>    */</span>
+</span></span><span style=display:flex><span>  <span style=color:#66d9ef>template</span><span style=color:#f92672>&lt;</span><span style=color:#66d9ef>typename</span> _Alloc<span style=color:#f92672>&gt;</span>
+</span></span><span style=display:flex><span>    <span style=color:#66d9ef>struct</span> <span style=color:#a6e22e>allocator_traits</span> <span style=color:#f92672>:</span> __allocator_traits_base
+</span></span><span style=display:flex><span>    {
+</span></span><span style=display:flex><span>        <span style=color:#66d9ef>using</span> is_always_equal
+</span></span><span style=display:flex><span>            <span style=color:#f92672>=</span> __detected_or_t<span style=color:#f92672>&lt;</span><span style=color:#66d9ef>typename</span> is_empty<span style=color:#f92672>&lt;</span>_Alloc<span style=color:#f92672>&gt;::</span>type, __equal, _Alloc<span style=color:#f92672>&gt;</span>;
+</span></span><span style=display:flex><span>    };
+</span></span></code></pre></div><p><strong>It means whether the allocator is a <code>singleton</code>, which means all of its instances are the same one.</strong></p><p>OMG, I don&rsquo;t want to dig any deeper, stop!</p><hr><h2 id=clang-implementation>clang implementation</h2><p>TL;DR: no identity check as well; You are welcome to skip this section, which will indeed hurt your brain. ;-)</p><p>Fair, how about clang implementation?</p><p>Let me first introduce you what is <code>false_type</code> and <code>true_type</code>. They are tags wrapping a static const value for false and true, respectively. The tag is ubiquitously used in cpp to guide the template instantiation.</p><div class=highlight><pre tabindex=0 style=color:#f8f8f2;background-color:#272822;-moz-tab-size:4;-o-tab-size:4;tab-size:4;-webkit-text-size-adjust:none><code class=language-cpp data-lang=cpp><span style=display:flex><span><span style=color:#75715e>#define _LIBCPP_BOOL_CONSTANT(__b) integral_constant&lt;bool,(__b)&gt;
+</span></span></span><span style=display:flex><span>
+</span></span><span style=display:flex><span><span style=color:#66d9ef>template</span> <span style=color:#f92672>&lt;</span><span style=color:#66d9ef>class</span> <span style=color:#a6e22e>_Tp</span>, _Tp __v<span style=color:#f92672>&gt;</span>
+</span></span><span style=display:flex><span><span style=color:#66d9ef>struct</span> <span style=color:#a6e22e>_LIBCPP_TYPE_VIS_ONLY</span> integral_constant
+</span></span><span style=display:flex><span>{
+</span></span><span style=display:flex><span>    <span style=color:#66d9ef>static</span> _LIBCPP_CONSTEXPR <span style=color:#66d9ef>const</span> _Tp      value <span style=color:#f92672>=</span> __v;
+</span></span><span style=display:flex><span>    <span style=color:#66d9ef>typedef</span> _Tp               value_type;
+</span></span><span style=display:flex><span>    <span style=color:#66d9ef>typedef</span> integral_constant type;
+</span></span><span style=display:flex><span>    _LIBCPP_INLINE_VISIBILITY
+</span></span><span style=display:flex><span>        _LIBCPP_CONSTEXPR <span style=color:#66d9ef>operator</span> <span style=color:#a6e22e>value_type</span>() <span style=color:#66d9ef>const</span> _NOEXCEPT {<span style=color:#66d9ef>return</span> value;}
+</span></span><span style=display:flex><span><span style=color:#75715e>#if _LIBCPP_STD_VER &gt; 11
+</span></span></span><span style=display:flex><span>    _LIBCPP_INLINE_VISIBILITY
+</span></span><span style=display:flex><span>         <span style=color:#66d9ef>constexpr</span> value_type <span style=color:#a6e22e>operator</span> ()() <span style=color:#66d9ef>const</span> _NOEXCEPT {<span style=color:#66d9ef>return</span> value;}
+</span></span><span style=display:flex><span><span style=color:#75715e>#endif
+</span></span></span><span style=display:flex><span>};
+</span></span><span style=display:flex><span>
+</span></span><span style=display:flex><span><span style=color:#66d9ef>typedef</span> <span style=color:#a6e22e>_LIBCPP_BOOL_CONSTANT</span>(true)  true_type;
+</span></span><span style=display:flex><span><span style=color:#66d9ef>typedef</span> <span style=color:#a6e22e>_LIBCPP_BOOL_CONSTANT</span>(false) false_type;
+</span></span></code></pre></div><p>Brain has not damaged yet? Let&rsquo;s read more!</p><div class=highlight><pre tabindex=0 style=color:#f8f8f2;background-color:#272822;-moz-tab-size:4;-o-tab-size:4;tab-size:4;-webkit-text-size-adjust:none><code class=language-cpp data-lang=cpp><span style=display:flex><span><span style=color:#66d9ef>template</span> <span style=color:#f92672>&lt;</span><span style=color:#66d9ef>class</span> <span style=color:#a6e22e>_CharT</span>, <span style=color:#66d9ef>class</span> <span style=color:#a6e22e>_Traits</span>, <span style=color:#66d9ef>class</span> <span style=color:#a6e22e>_Allocator</span><span style=color:#f92672>&gt;</span>
+</span></span><span style=display:flex><span><span style=color:#66d9ef>inline</span> _LIBCPP_INLINE_VISIBILITY
+</span></span><span style=display:flex><span>basic_string<span style=color:#f92672>&lt;</span>_CharT, _Traits, _Allocator<span style=color:#f92672>&gt;&amp;</span>
+</span></span><span style=display:flex><span>basic_string<span style=color:#f92672>&lt;</span>_CharT, _Traits, _Allocator<span style=color:#f92672>&gt;::</span><span style=color:#66d9ef>operator</span><span style=color:#f92672>=</span>(basic_string<span style=color:#f92672>&amp;&amp;</span> __str)
+</span></span><span style=display:flex><span>    _NOEXCEPT_(__alloc_traits<span style=color:#f92672>::</span>propagate_on_container_move_assignment<span style=color:#f92672>::</span>value <span style=color:#f92672>&amp;&amp;</span>
+</span></span><span style=display:flex><span>               is_nothrow_move_assignable<span style=color:#f92672>&lt;</span>allocator_type<span style=color:#f92672>&gt;::</span>value)
+</span></span><span style=display:flex><span>{
+</span></span><span style=display:flex><span>    __move_assign(__str, integral_constant<span style=color:#f92672>&lt;</span><span style=color:#66d9ef>bool</span>,
+</span></span><span style=display:flex><span>          __alloc_traits<span style=color:#f92672>::</span>propagate_on_container_move_assignment<span style=color:#f92672>::</span>value<span style=color:#f92672>&gt;</span>());
+</span></span><span style=display:flex><span>    <span style=color:#66d9ef>return</span> <span style=color:#f92672>*</span><span style=color:#66d9ef>this</span>;
+</span></span><span style=display:flex><span>}
+</span></span></code></pre></div><p>Now you see where the tag is used.</p><p>Keep in mind, <code>__alloc_traits::propagate_on_container_move_assignment::value</code> is similar to <code>_Alloc_traits::_S_propagate_on_move_assign()</code>.</p><hr><h1 id=true_type-tag>true_type tag</h1><p>On my machine, its value is true, that means the allocator should be moved as well (<strong>which also means we are not using <code>singleton</code> allocator implementation</strong>).</p><div class=highlight><pre tabindex=0 style=color:#f8f8f2;background-color:#272822;-moz-tab-size:4;-o-tab-size:4;tab-size:4;-webkit-text-size-adjust:none><code class=language-cpp data-lang=cpp><span style=display:flex><span>std<span style=color:#f92672>::</span>cout <span style=color:#f92672>&lt;&lt;</span> std<span style=color:#f92672>::</span>string<span style=color:#f92672>::</span>allocator_type<span style=color:#f92672>::</span>propagate_on_container_move_assignment<span style=color:#f92672>::</span>value <span style=color:#f92672>&lt;&lt;</span> std<span style=color:#f92672>::</span>endl;
+</span></span></code></pre></div><p>So we should favor all overloaded function with <code>true_type</code> tag.</p><div class=highlight><pre tabindex=0 style=color:#f8f8f2;background-color:#272822;-moz-tab-size:4;-o-tab-size:4;tab-size:4;-webkit-text-size-adjust:none><code class=language-cpp data-lang=cpp><span style=display:flex><span><span style=color:#66d9ef>template</span> <span style=color:#f92672>&lt;</span><span style=color:#66d9ef>class</span> <span style=color:#a6e22e>_CharT</span>, <span style=color:#66d9ef>class</span> <span style=color:#a6e22e>_Traits</span>, <span style=color:#66d9ef>class</span> <span style=color:#a6e22e>_Allocator</span><span style=color:#f92672>&gt;</span>
+</span></span><span style=display:flex><span><span style=color:#66d9ef>inline</span> _LIBCPP_INLINE_VISIBILITY
+</span></span><span style=display:flex><span><span style=color:#66d9ef>void</span>
+</span></span><span style=display:flex><span>basic_string<span style=color:#f92672>&lt;</span>_CharT, _Traits, _Allocator<span style=color:#f92672>&gt;::</span>__move_assign(basic_string<span style=color:#f92672>&amp;</span> __str, true_type)
+</span></span><span style=display:flex><span>    _NOEXCEPT_(is_nothrow_move_assignable<span style=color:#f92672>&lt;</span>allocator_type<span style=color:#f92672>&gt;::</span>value)
+</span></span><span style=display:flex><span>{
+</span></span><span style=display:flex><span>    clear();
+</span></span><span style=display:flex><span>    shrink_to_fit();
+</span></span><span style=display:flex><span>    __r_.first() <span style=color:#f92672>=</span> __str.__r_.first();
+</span></span><span style=display:flex><span>    __move_assign_alloc(__str);
+</span></span><span style=display:flex><span>    __str.__zero();
+</span></span><span style=display:flex><span>}
+</span></span><span style=display:flex><span>
+</span></span><span style=display:flex><span>_LIBCPP_INLINE_VISIBILITY
+</span></span><span style=display:flex><span><span style=color:#66d9ef>void</span>
+</span></span><span style=display:flex><span><span style=color:#a6e22e>__move_assign_alloc</span>(basic_string<span style=color:#f92672>&amp;</span> __str)
+</span></span><span style=display:flex><span>    _NOEXCEPT_(
+</span></span><span style=display:flex><span>        <span style=color:#f92672>!</span>__alloc_traits<span style=color:#f92672>::</span>propagate_on_container_move_assignment<span style=color:#f92672>::</span>value <span style=color:#f92672>||</span>
+</span></span><span style=display:flex><span>        is_nothrow_move_assignable<span style=color:#f92672>&lt;</span>allocator_type<span style=color:#f92672>&gt;::</span>value)
+</span></span><span style=display:flex><span>{__move_assign_alloc(__str, integral_constant<span style=color:#f92672>&lt;</span><span style=color:#66d9ef>bool</span>,
+</span></span><span style=display:flex><span>                  __alloc_traits<span style=color:#f92672>::</span>propagate_on_container_move_assignment<span style=color:#f92672>::</span>value<span style=color:#f92672>&gt;</span>());}
+</span></span><span style=display:flex><span>
+</span></span><span style=display:flex><span>_LIBCPP_INLINE_VISIBILITY
+</span></span><span style=display:flex><span><span style=color:#66d9ef>void</span> <span style=color:#a6e22e>__move_assign_alloc</span>(basic_string<span style=color:#f92672>&amp;</span> __c, true_type)
+</span></span><span style=display:flex><span>    _NOEXCEPT_(is_nothrow_move_assignable<span style=color:#f92672>&lt;</span>allocator_type<span style=color:#f92672>&gt;::</span>value)
+</span></span><span style=display:flex><span>    {
+</span></span><span style=display:flex><span>        __alloc() <span style=color:#f92672>=</span> _VSTD<span style=color:#f92672>::</span>move(__c.__alloc());
+</span></span><span style=display:flex><span>    }
+</span></span></code></pre></div><p>Now, we should have the conclusion, on what the move assignment does:</p><ol><li>clear the memory</li><li>revoke memory allocated</li><li>copy the address of the moved-from object</li><li>move the allocator object from moved-from object</li><li>set the moved-from object to zero</li></ol><p>No wonder I get an empty string back by move-assigning an variable to itself.</p><p>One more thing intrigues me,</p><div class=highlight><pre tabindex=0 style=color:#f8f8f2;background-color:#272822;-moz-tab-size:4;-o-tab-size:4;tab-size:4;-webkit-text-size-adjust:none><code class=language-cpp data-lang=cpp><span style=display:flex><span>    _LIBCPP_INLINE_VISIBILITY
+</span></span><span style=display:flex><span>    <span style=color:#66d9ef>void</span> <span style=color:#a6e22e>__zero</span>() _NOEXCEPT
+</span></span><span style=display:flex><span>        {
+</span></span><span style=display:flex><span>            size_type (<span style=color:#f92672>&amp;</span>__a)[__n_words] <span style=color:#f92672>=</span> __r_.first().__r.__words;
+</span></span><span style=display:flex><span>            <span style=color:#66d9ef>for</span> (<span style=color:#66d9ef>unsigned</span> __i <span style=color:#f92672>=</span> <span style=color:#ae81ff>0</span>; __i <span style=color:#f92672>&lt;</span> __n_words; <span style=color:#f92672>++</span>__i)
+</span></span><span style=display:flex><span>                __a[__i] <span style=color:#f92672>=</span> <span style=color:#ae81ff>0</span>;
+</span></span><span style=display:flex><span>        }
+</span></span></code></pre></div><p>I happen to know it allocates memory by word, which also is the underlying byte size for <code>size_type</code>. It&rsquo;s nasty!</p><hr><h1 id=what-about-false_type-tag>what about false_type tag</h1><p>Now, we know we are using the singleton implementation for the string that we are going to move to.</p><div class=highlight><pre tabindex=0 style=color:#f8f8f2;background-color:#272822;-moz-tab-size:4;-o-tab-size:4;tab-size:4;-webkit-text-size-adjust:none><code class=language-cpp data-lang=cpp><span style=display:flex><span><span style=color:#66d9ef>template</span> <span style=color:#f92672>&lt;</span><span style=color:#66d9ef>class</span> <span style=color:#a6e22e>_CharT</span>, <span style=color:#66d9ef>class</span> <span style=color:#a6e22e>_Traits</span>, <span style=color:#66d9ef>class</span> <span style=color:#a6e22e>_Allocator</span><span style=color:#f92672>&gt;</span>
+</span></span><span style=display:flex><span><span style=color:#66d9ef>inline</span> _LIBCPP_INLINE_VISIBILITY
+</span></span><span style=display:flex><span><span style=color:#66d9ef>void</span>
+</span></span><span style=display:flex><span>basic_string<span style=color:#f92672>&lt;</span>_CharT, _Traits, _Allocator<span style=color:#f92672>&gt;::</span>__move_assign(basic_string<span style=color:#f92672>&amp;</span> __str, false_type)
+</span></span><span style=display:flex><span>{
+</span></span><span style=display:flex><span>    <span style=color:#66d9ef>if</span> (__alloc() <span style=color:#f92672>!=</span> __str.__alloc())
+</span></span><span style=display:flex><span>        assign(__str);
+</span></span><span style=display:flex><span>    <span style=color:#66d9ef>else</span>
+</span></span><span style=display:flex><span>        <span style=color:#a6e22e>__move_assign</span>(__str, true_type());
+</span></span><span style=display:flex><span>}
+</span></span></code></pre></div><p>The first line checks whether we are using the same allocator singleton. If not, copy the underlying memory instead. Neat!</p><p>Since we are doing self assignment, the allocator should be the same. The <code>_alloc()</code> returns the reference to the allocator singleton. When the allocator is the same, you don&rsquo;t need to copy the allocator. The it should use <code>true_type()</code> to guide the template overloading. Here goes the overloaded <code>__move_assign</code> method.</p><div class=highlight><pre tabindex=0 style=color:#f8f8f2;background-color:#272822;-moz-tab-size:4;-o-tab-size:4;tab-size:4;-webkit-text-size-adjust:none><code class=language-cpp data-lang=cpp><span style=display:flex><span><span style=color:#66d9ef>template</span> <span style=color:#f92672>&lt;</span><span style=color:#66d9ef>class</span> <span style=color:#a6e22e>_CharT</span>, <span style=color:#66d9ef>class</span> <span style=color:#a6e22e>_Traits</span>, <span style=color:#66d9ef>class</span> <span style=color:#a6e22e>_Allocator</span><span style=color:#f92672>&gt;</span>
+</span></span><span style=display:flex><span><span style=color:#66d9ef>inline</span> _LIBCPP_INLINE_VISIBILITY
+</span></span><span style=display:flex><span><span style=color:#66d9ef>void</span>
+</span></span><span style=display:flex><span>basic_string<span style=color:#f92672>&lt;</span>_CharT, _Traits, _Allocator<span style=color:#f92672>&gt;::</span>__move_assign(basic_string<span style=color:#f92672>&amp;</span> __str, true_type)
+</span></span><span style=display:flex><span>    _NOEXCEPT_(is_nothrow_move_assignable<span style=color:#f92672>&lt;</span>allocator_type<span style=color:#f92672>&gt;::</span>value)
+</span></span><span style=display:flex><span>{
+</span></span><span style=display:flex><span>    clear();
+</span></span><span style=display:flex><span>    shrink_to_fit();
+</span></span><span style=display:flex><span>    __r_.first() <span style=color:#f92672>=</span> __str.__r_.first();
+</span></span><span style=display:flex><span>    __move_assign_alloc(__str);
+</span></span><span style=display:flex><span>    __str.__zero();
+</span></span><span style=display:flex><span>}
+</span></span></code></pre></div><p>Aha, we visited this, familiar? Without any identity check! Boom! No wonder I get an empty string back!</p><p>One thing is suspicious, what does <code>__move_assign_alloc</code> do?</p><div class=highlight><pre tabindex=0 style=color:#f8f8f2;background-color:#272822;-moz-tab-size:4;-o-tab-size:4;tab-size:4;-webkit-text-size-adjust:none><code class=language-cpp data-lang=cpp><span style=display:flex><span>_LIBCPP_INLINE_VISIBILITY
+</span></span><span style=display:flex><span><span style=color:#66d9ef>void</span>
+</span></span><span style=display:flex><span><span style=color:#a6e22e>__move_assign_alloc</span>(basic_string<span style=color:#f92672>&amp;</span> __str)
+</span></span><span style=display:flex><span>    _NOEXCEPT_(
+</span></span><span style=display:flex><span>        <span style=color:#f92672>!</span>__alloc_traits<span style=color:#f92672>::</span>propagate_on_container_move_assignment<span style=color:#f92672>::</span>value <span style=color:#f92672>||</span>
+</span></span><span style=display:flex><span>        is_nothrow_move_assignable<span style=color:#f92672>&lt;</span>allocator_type<span style=color:#f92672>&gt;::</span>value)
+</span></span><span style=display:flex><span>{__move_assign_alloc(__str, integral_constant<span style=color:#f92672>&lt;</span><span style=color:#66d9ef>bool</span>,
+</span></span><span style=display:flex><span>                  __alloc_traits<span style=color:#f92672>::</span>propagate_on_container_move_assignment<span style=color:#f92672>::</span>value<span style=color:#f92672>&gt;</span>());}
+</span></span><span style=display:flex><span>
+</span></span><span style=display:flex><span>_LIBCPP_INLINE_VISIBILITY
+</span></span><span style=display:flex><span><span style=color:#66d9ef>void</span> <span style=color:#a6e22e>__move_assign_alloc</span>(basic_string<span style=color:#f92672>&amp;</span>, false_type)
+</span></span><span style=display:flex><span>    _NOEXCEPT
+</span></span><span style=display:flex><span>    {}
+</span></span></code></pre></div><p>It does nothing, as expected since we are not going to modify our allocator singleton.</p><hr><h2 id=conclusion>Conclusion</h2><p>You should read this section at the very beginning. Sorry, I should have mentioned earlier.</p><p>The rule of thumb is that you shall avoid doing any self move assignment like below:</p><div class=highlight><pre tabindex=0 style=color:#f8f8f2;background-color:#272822;-moz-tab-size:4;-o-tab-size:4;tab-size:4;-webkit-text-size-adjust:none><code class=language-cpp data-lang=cpp><span style=display:flex><span>std<span style=color:#f92672>::</span>string bar {<span style=color:#e6db74>&#34;bar&#34;</span>};
+</span></span><span style=display:flex><span>bar <span style=color:#f92672>=</span> std<span style=color:#f92672>::</span>move(bar);
+</span></span></code></pre></div><p>The reason that standard implementation doesn&rsquo;t do identity check is because it may harm the performance. When you do move, 99.9999% will happen between two different instance to transfer ownership of underlying resources. There&rsquo;s no good reason to waste CPU time to do the check.</p><p>Therefore, you should do the identity check by your own if the <code>move-to-object</code> has chance of being identical to the <code>moved-from-object</code>.</p><p>Back to our problem at the beginning of this post, let&rsquo;s add an extra identity check to it:</p><div class=highlight><pre tabindex=0 style=color:#f8f8f2;background-color:#272822;-moz-tab-size:4;-o-tab-size:4;tab-size:4;-webkit-text-size-adjust:none><code class=language-cpp data-lang=cpp><span style=display:flex><span><span style=color:#66d9ef>while</span> (irun <span style=color:#f92672>!=</span> iend)
+</span></span><span style=display:flex><span>{
+</span></span><span style=display:flex><span>    <span style=color:#66d9ef>if</span> (<span style=color:#f92672>!</span>startsWith(<span style=color:#f92672>*</span>iprv, <span style=color:#f92672>*</span>irun) <span style=color:#f92672>&amp;&amp;</span> <span style=color:#f92672>++</span>iprv <span style=color:#f92672>!=</span> irun)
+</span></span><span style=display:flex><span>    {
+</span></span><span style=display:flex><span>        <span style=color:#f92672>*</span>iprv <span style=color:#f92672>=</span> std<span style=color:#f92672>::</span>move(<span style=color:#f92672>*</span>irun);
+</span></span><span style=display:flex><span>    }
+</span></span><span style=display:flex><span>    <span style=color:#75715e>// cout &lt;&lt; &#34;***&#34; &lt;&lt; *irun &lt;&lt; endl;
+</span></span></span><span style=display:flex><span>    <span style=color:#f92672>++</span>irun;
+</span></span><span style=display:flex><span>}
+</span></span></code></pre></div><p>Solved! Nasty!</p></article><h2>Comments</h2><div id=disqus_thread></div><script>window.disqus_config=function(){},function(){if(["localhost","127.0.0.1"].indexOf(window.location.hostname)!=-1){document.getElementById("disqus_thread").innerHTML="Disqus comments not available by default when the website is previewed locally.";return}var t=document,e=t.createElement("script");e.async=!0,e.src="//https-guihao-liang-github-io.disqus.com/embed.js",e.setAttribute("data-timestamp",+new Date),(t.head||t.body).appendChild(e)}()</script><noscript>Please enable JavaScript to view the <a href=https://disqus.com/?ref_noscript>comments powered by Disqus.</a></noscript><a href=https://disqus.com class=dsq-brlink>comments powered by <span class=logo-disqus>Disqus</span></a></main></body></html>
